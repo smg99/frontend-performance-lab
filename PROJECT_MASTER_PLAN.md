@@ -381,6 +381,13 @@ Progress evidence (2026-11-27):
 - The focused build-budget suite passes: 7 tests. A local production build measured 5,009 ms and passed both the duration ceiling and existing bundle-size budgets; this is local evidence, not a CI-run measurement.
 - Typecheck, changed-file ESLint, Prettier and `git diff --check` pass. S4 remains incomplete; seeded regression ownership and analyzer latency/crash-rate benchmarks remain outstanding.
 
+Progress evidence (2026-12-01):
+
+- Added a CI analyzer benchmark over every registered analyzer fixture. Five measured runs per fixture report per-case and aggregate p50/p95/maximum latency, input size, thrown and rule-reported crashes, and environment/commit metadata; CI uploads the JSON report and fails the benchmark step when measured runs crash.
+- The focused benchmark tests cover deterministic percentile summaries, thrown and rule-reported failures, invalid inputs and non-monotonic clocks. The benchmark and existing analyzer suites pass: 2 files, 19 tests; typecheck, changed-file ESLint, Prettier and `git diff --check` pass.
+- A local run measured 70 executions across 14 fixtures with zero crashes (Node v26.7.0 on macOS ARM64; aggregate p50 0.37 ms, p95 44.66 ms). These are environment-specific observations, not a certified baseline or threshold.
+- S4 remains incomplete; seeded regression ownership and recovery still require realistic end-to-end evidence.
+
 Goal: let FPL continuously measure its own quality.
 
 Deliverables:

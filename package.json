@@ -28,6 +28,7 @@
     "audit:links": "tsx scripts/check-links.ts",
     "audit:build": "tsx scripts/audit-build.ts",
     "audit:build-time": "tsx scripts/audit-build-time.ts",
+    "audit:analyzer": "tsx scripts/audit-analyzer.ts",
     "audit:accessibility": "tsx scripts/audit-accessibility.ts",
     "audit:lighthouse": "tsx scripts/audit-lighthouse.ts",
     "audit:lighthouse:trend": "tsx scripts/audit-lighthouse-trend.ts",

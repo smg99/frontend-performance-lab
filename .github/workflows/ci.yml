@@ -46,6 +46,17 @@ jobs:
       - name: Validate Analyzer Evidence
         run: npm run validate:analyzer
 
+      - name: Benchmark Analyzer Latency and Crashes
+        run: npm run audit:analyzer -- --out .fpl/analyzer-benchmark-report.json
+
+      - name: Upload Analyzer Benchmark Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fpl-analyzer-benchmark-${{ github.sha }}
+          path: .fpl/analyzer-benchmark-report.json
+          if-no-files-found: warn
+
       - name: Validate Autonomous Proposal Workflow
         run: npm run validate:proposals
 
