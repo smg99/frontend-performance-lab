@@ -75,7 +75,7 @@
     "@vueuse/core": "^14.4.0",
     "@vueuse/nuxt": "^14.4.0",
     "autoprefixer": "^10.5.4",
-    "chart.js": "^4.5.1",
+    "chart.js": "^4.6.2",
     "chrome-launcher": "^1.2.3",
     "eslint-config-prettier": "^10.1.8",
     "husky": "^9.1.7",
