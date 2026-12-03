@@ -104,6 +104,38 @@ describe('autonomous proposal preparation', () => {
     ).toEqual(payloads)
   })
 
+  it('prepares evidence-bound review payloads for each explicitly selected candidate', () => {
+    const secondCandidate = {
+      ...candidate,
+      id: 'vue-blog:entry:other',
+      evidenceUrl: 'https://blog.vuejs.org/entry',
+      evidenceTitle: 'Rendering measurements in Vue',
+      publisher: 'Vue.js Blog'
+    }
+    fs.writeFileSync(
+      path.join(outputDirectory, 'discovery-report.json'),
+      JSON.stringify({ candidates: [candidate, secondCandidate] })
+    )
+
+    const payloads = prepareProposalPayloads(outputDirectory, context, {
+      generatedCandidateIds: [candidate.id, secondCandidate.id]
+    })
+
+    expect(payloads).toHaveLength(2)
+    expect(payloads.every(payload => payload.draft)).toBe(true)
+    expect(payloads.every(payload => payload.labels.includes('human-review-required'))).toBe(true)
+    expect(payloads.map(payload => JSON.parse(payload.files[0].content).candidate.id)).toEqual([
+      candidate.id,
+      secondCandidate.id
+    ])
+    const report = formatProposalPayloadReport(payloads)
+    expect(report).toContain(`- Candidate: ${candidate.id}`)
+    expect(report).toContain(`- Candidate: ${secondCandidate.id}`)
+    expect(
+      JSON.parse(fs.readFileSync(path.join(outputDirectory, 'proposal-payloads.json'), 'utf8'))
+    ).toEqual(payloads)
+  })
+
   it('rejects a generated draft request for a candidate absent from the discovery report', () => {
     fs.writeFileSync(
       path.join(outputDirectory, 'discovery-report.json'),
@@ -113,6 +145,20 @@ describe('autonomous proposal preparation', () => {
     expect(() =>
       prepareProposalPayloads(outputDirectory, context, {
         generatedCandidateId: 'unknown-candidate'
+      })
+    ).toThrow('unknown discovery candidate: unknown-candidate')
+    expect(fs.existsSync(path.join(outputDirectory, 'proposal-payloads.json'))).toBe(false)
+  })
+
+  it('rejects an unknown candidate in a generated batch without writing a partial payload', () => {
+    fs.writeFileSync(
+      path.join(outputDirectory, 'discovery-report.json'),
+      JSON.stringify({ candidates: [candidate] })
+    )
+
+    expect(() =>
+      prepareProposalPayloads(outputDirectory, context, {
+        generatedCandidateIds: [candidate.id, 'unknown-candidate']
       })
     ).toThrow('unknown discovery candidate: unknown-candidate')
     expect(fs.existsSync(path.join(outputDirectory, 'proposal-payloads.json'))).toBe(false)

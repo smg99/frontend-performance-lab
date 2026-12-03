@@ -17,7 +17,7 @@ const discoveryReportSchema = z.object({
 export function prepareProposalPayloads(
   outputDirectory: string,
   context: ProposalContext,
-  options: { generatedCandidateId?: string } = {}
+  options: { generatedCandidateId?: string; generatedCandidateIds?: string[] } = {}
 ): DraftPullRequestPayload[] {
   const payloadsPath = path.join(outputDirectory, 'proposal-payloads.json')
 
@@ -32,12 +32,20 @@ export function prepareProposalPayloads(
     JSON.parse(fs.readFileSync(discoveryPath, 'utf8'))
   )
   let authoredDrafts: unknown
-  if (options.generatedCandidateId) {
-    const candidate = discoveryReport.candidates.find(
-      item => item.id === options.generatedCandidateId
-    )
-    if (!candidate) throw new Error(`unknown discovery candidate: ${options.generatedCandidateId}`)
-    authoredDrafts = [{ candidateId: candidate.id, draft: generateProposalDraft(candidate) }]
+  if (options.generatedCandidateId && options.generatedCandidateIds) {
+    throw new Error('provide generatedCandidateId or generatedCandidateIds, not both')
+  }
+  const generatedCandidateIds =
+    options.generatedCandidateIds ??
+    (options.generatedCandidateId ? [options.generatedCandidateId] : undefined)
+  if (generatedCandidateIds) {
+    if (generatedCandidateIds.length === 0)
+      throw new Error('at least one generated discovery candidate ID is required')
+    authoredDrafts = generatedCandidateIds.map(candidateId => {
+      const candidate = discoveryReport.candidates.find(item => item.id === candidateId)
+      if (!candidate) throw new Error(`unknown discovery candidate: ${candidateId}`)
+      return { candidateId: candidate.id, draft: generateProposalDraft(candidate) }
+    })
   } else {
     authoredDrafts = JSON.parse(
       fs.readFileSync(path.join(outputDirectory, 'proposal-drafts.json'), 'utf8')

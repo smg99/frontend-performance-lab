@@ -193,7 +193,7 @@ Implemented foundation:
 - An explicitly invoked publisher revalidates allowlisted evidence before creating GitHub draft PRs, applies review labels, reuses matching PRs/branches on retry, and refuses branches with different content or unrelated commits.
 - Generated proposal PR bodies preserve the repository PR template and add discovery evidence, uncertainty, validation and rollback details.
 
-Proposal usage: run `npm run autonomy:discover`, add authored `{ candidateId, draft }` records to `artifacts/autonomy/proposal-drafts.json`, then run `npm run autonomy:prepare-proposals`. This default mode writes validated review-only payloads to `artifacts/autonomy/proposal-payloads.json` without opening pull requests. To prepare a deterministic, evidence-bound experiment draft for one exact discovery candidate instead, run `npm run autonomy:prepare-proposals -- --generate <discovery-candidate-id>`; generated content still passes proposal validation and requires human review. To explicitly publish prepared payloads as draft PRs, authenticate the GitHub CLI with repository contents and pull-request write access and run `npm run autonomy:open-proposals`. Existing open PRs are reused; invalid payloads or branches with different content are rejected. Scheduled discovery does not publish proposals.
+Proposal usage: run `npm run autonomy:discover`, add authored `{ candidateId, draft }` records to `artifacts/autonomy/proposal-drafts.json`, then run `npm run autonomy:prepare-proposals`. This default mode writes validated review-only payloads to `artifacts/autonomy/proposal-payloads.json` without opening pull requests. To prepare deterministic, evidence-bound experiment drafts for one or more exact discovery candidates instead, run `npm run autonomy:prepare-proposals -- --generate <discovery-candidate-id> [--generate <discovery-candidate-id> ...]`; each generated draft still passes proposal validation and requires human review. To explicitly publish prepared payloads as draft PRs, authenticate the GitHub CLI with repository contents and pull-request write access and run `npm run autonomy:open-proposals`. Existing open PRs are reused; invalid payloads or branches with different content are rejected. Scheduled discovery does not publish proposals.
 
 Goal: turn a verified discovery into a safe draft pull request.
 
@@ -334,6 +334,12 @@ Certification gates:
 - End-to-end fixture: source change to validated draft PR payload.
 - Unsupported claims and missing citations block proposal creation.
 - No workflow has permission to push directly to the protected branch.
+
+Progress evidence (2026-12-03):
+
+- Proposal preparation can now generate review-only drafts for multiple explicitly selected discovery candidates in one invocation using repeated `--generate <discovery-candidate-id>` options. Each candidate retains its evidence provenance and is independently schema-, citation- and duplicate-validated; unknown candidate IDs fail without writing a partial payload.
+- The focused proposal preparation/report/policy tests pass: 3 files, 34 tests. The full autonomous proposal validation passes: 6 files, 56 tests. Typecheck, ESLint and Prettier checks pass for the changed TypeScript files. No GitHub publication was performed.
+- Automated knowledge-prose generation and S3 certification remain incomplete; generated drafts remain evidence-neutral, review-only proposals and are not promoted content.
 
 ### S4 — Continuous product self-audit
 
