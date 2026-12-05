@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  collectAuditFindings,
   reconcileAuditFindings,
   type AuditFinding,
   type StoredAuditReport
@@ -10,7 +11,8 @@ const buildFinding: AuditFinding = {
   audit: 'build-budget',
   rule: 'javascriptBytes',
   location: '_nuxt',
-  detail: 'JavaScript bundle exceeded its configured budget.'
+  detail: 'JavaScript bundle exceeded its configured budget.',
+  owner: '@smg99'
 }
 
 const accessibilityFinding: AuditFinding = {
@@ -18,10 +20,49 @@ const accessibilityFinding: AuditFinding = {
   audit: 'accessibility',
   rule: 'document-title',
   location: '/broken',
-  detail: 'The document must include a non-empty title.'
+  detail: 'The document must include a non-empty title.',
+  owner: '@smg99'
 }
 
 describe('audit regression reconciliation', () => {
+  it('collects owned actionable findings from build and accessibility reports', () => {
+    const findings = collectAuditFindings(
+      {
+        passed: false,
+        failures: [{ metric: 'javascriptBytes', actual: 3000000, limit: 2000000 }]
+      },
+      {
+        passed: false,
+        violations: [
+          {
+            path: '/broken',
+            rule: 'document-title',
+            detail: 'The document must include a non-empty title.'
+          }
+        ]
+      }
+    )
+
+    expect(findings).toEqual([
+      {
+        key: 'accessibility:document-title:/broken',
+        audit: 'accessibility',
+        rule: 'document-title',
+        location: '/broken',
+        detail: 'The document must include a non-empty title.',
+        owner: '@smg99'
+      },
+      {
+        key: 'build-budget:javascriptBytes:bundle',
+        audit: 'build-budget',
+        rule: 'javascriptBytes',
+        location: 'bundle',
+        detail: 'JavaScript bundle measured 3000000 bytes; configured limit is 2000000 bytes.',
+        owner: '@smg99'
+      }
+    ])
+  })
+
   it('deduplicates seeded findings and marks them open', () => {
     const report = reconcileAuditFindings([buildFinding, buildFinding], null)
 

@@ -6,6 +6,7 @@ export interface AuditFinding {
   rule: string
   location: string
   detail: string
+  owner: string
 }
 
 export interface ReconciledAuditFinding extends AuditFinding {
@@ -23,6 +24,59 @@ export interface AuditRegressionReport {
     recovered: number
     added: number
   }
+}
+
+interface BuildReport {
+  passed: boolean
+  failures?: Array<{ metric: string; actual: number; limit: number }>
+}
+
+interface AccessibilityReport {
+  passed: boolean
+  violations?: Array<{ path: string; rule: string; detail: string }>
+}
+
+export function collectAuditFindings(
+  buildReport: BuildReport | null,
+  accessibilityReport: AccessibilityReport | null
+): AuditFinding[] {
+  const owner = '@smg99'
+  const findings: AuditFinding[] = []
+
+  for (const failure of buildReport?.failures ?? []) {
+    const location = 'bundle'
+    const key = `build-budget:${failure.metric}:${location}`
+    findings.push({
+      key,
+      audit: 'build-budget',
+      rule: failure.metric,
+      location,
+      detail: `${buildMetricLabel(failure.metric)} measured ${failure.actual} bytes; configured limit is ${failure.limit} bytes.`,
+      owner
+    })
+  }
+
+  for (const violation of accessibilityReport?.violations ?? []) {
+    const key = `accessibility:${violation.rule}:${violation.path}`
+    findings.push({
+      key,
+      audit: 'accessibility',
+      rule: violation.rule,
+      location: violation.path,
+      detail: violation.detail,
+      owner
+    })
+  }
+
+  return findings.sort(compareFindings)
+}
+
+function buildMetricLabel(metric: string): string {
+  if (metric === 'javascriptBytes') return 'JavaScript bundle'
+  if (metric === 'javascriptGzipBytes') return 'JavaScript gzip bundle'
+  if (metric === 'stylesheetBytes') return 'Stylesheet bundle'
+  if (metric === 'stylesheetGzipBytes') return 'Stylesheet gzip bundle'
+  return metric
 }
 
 export function reconcileAuditFindings(

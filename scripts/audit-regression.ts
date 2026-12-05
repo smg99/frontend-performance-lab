@@ -1,5 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import {
+  collectAuditFindings,
   reconcileAuditFindings,
   type AuditFinding,
   type StoredAuditReport
@@ -11,19 +12,36 @@ function argument(name: string): string | undefined {
 }
 
 const currentPath = argument('--current')
+const buildReportPath = argument('--build-report')
+const accessibilityReportPath = argument('--accessibility-report')
 const previousPath = argument('--previous')
 const outputPath = argument('--out') ?? '.fpl/audit-regression-report.json'
 
-if (!currentPath) {
-  console.error('Audit regression failed: --current <findings.json> is required.')
+if (!currentPath && !buildReportPath && !accessibilityReportPath) {
+  console.error(
+    'Audit regression failed: --current <findings.json>, --build-report <report.json>, or --accessibility-report <report.json> is required.'
+  )
   process.exit(1)
 }
 
-let current: AuditFinding[]
+const current: AuditFinding[] = []
 let previous: StoredAuditReport | null = null
 
 try {
-  current = JSON.parse(await readFile(currentPath, 'utf8')) as AuditFinding[]
+  if (currentPath) {
+    current.push(...(JSON.parse(await readFile(currentPath, 'utf8')) as AuditFinding[]))
+  }
+
+  let buildReport: Parameters<typeof collectAuditFindings>[0] = null
+  let accessibilityReport: Parameters<typeof collectAuditFindings>[1] = null
+  if (buildReportPath) {
+    buildReport = JSON.parse(await readFile(buildReportPath, 'utf8'))
+  }
+  if (accessibilityReportPath) {
+    accessibilityReport = JSON.parse(await readFile(accessibilityReportPath, 'utf8'))
+  }
+  current.push(...collectAuditFindings(buildReport, accessibilityReport))
+
   if (previousPath) {
     try {
       previous = JSON.parse(await readFile(previousPath, 'utf8')) as StoredAuditReport

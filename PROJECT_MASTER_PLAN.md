@@ -394,6 +394,12 @@ Progress evidence (2026-12-01):
 - A local run measured 70 executions across 14 fixtures with zero crashes (Node v26.7.0 on macOS ARM64; aggregate p50 0.37 ms, p95 44.66 ms). These are environment-specific observations, not a certified baseline or threshold.
 - S4 remains incomplete; seeded regression ownership and recovery still require realistic end-to-end evidence.
 
+Progress evidence (2026-12-05):
+
+- Audit regression reconciliation now converts real build-budget and static-accessibility failures into deduplicated, owned findings with `@smg99` as the repository-maintainer owner. It preserves existing open findings and emits recovered findings when conditions disappear.
+- CI restores the latest successful main-branch regression artifact before reconciliating the current build-budget and accessibility reports, then uploads the environment-and-commit-aware result.
+- The focused audit-regression suite passes: 1 file, 5 tests. A local production build passed the bundle and static accessibility audits, producing 0 active, 0 recovered and 0 added findings; this is environment-specific evidence, not S4 certification.
+
 Goal: let FPL continuously measure its own quality.
 
 Deliverables:
