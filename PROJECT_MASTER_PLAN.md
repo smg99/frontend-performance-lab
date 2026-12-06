@@ -400,6 +400,12 @@ Progress evidence (2026-12-05):
 - CI restores the latest successful main-branch regression artifact before reconciliating the current build-budget and accessibility reports, then uploads the environment-and-commit-aware result.
 - The focused audit-regression suite passes: 1 file, 5 tests. A local production build passed the bundle and static accessibility audits, producing 0 active, 0 recovered and 0 added findings; this is environment-specific evidence, not S4 certification.
 
+Progress evidence (2026-12-06):
+
+- Added a post-successful-main-CI workflow that turns reconciled findings into assigned GitHub issues, updates changed findings, closes recovered regressions and reopens them if they return. Stable issue identity prevents duplicate creation; issue writes are isolated from pull-request CI.
+- The focused issue-lifecycle suite passes: 1 file, 6 tests, covering creation, retry idempotency, recovery, recurrence, updates, duplicate identities and incomplete search results. The full suite passes: 45 files, 348 tests; typecheck, changed-file ESLint, Prettier and `git diff --check` pass.
+- The new workflow has not yet run on GitHub, so no live issue creation or closure is claimed. S4 remains incomplete pending real seeded-regression and recovery evidence.
+
 Goal: let FPL continuously measure its own quality.
 
 Deliverables:

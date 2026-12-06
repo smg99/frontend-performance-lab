@@ -1,0 +1,52 @@
+name: Audit Regression Issues
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: audit-regression-issues
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download audit regression report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          mkdir -p .fpl/regression
+          gh run download "$RUN_ID" \
+            --name "fpl-audit-regression-$HEAD_SHA" \
+            --dir .fpl/regression
+          test -s .fpl/regression/audit-regression-report.json
+
+      - name: Create, update, and close regression issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: npm run audit:regression:issues -- --report .fpl/regression/audit-regression-report.json

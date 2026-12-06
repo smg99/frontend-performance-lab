@@ -33,6 +33,7 @@
     "audit:lighthouse": "tsx scripts/audit-lighthouse.ts",
     "audit:lighthouse:trend": "tsx scripts/audit-lighthouse-trend.ts",
     "audit:regression": "tsx scripts/audit-regression.ts",
+    "audit:regression:issues": "tsx scripts/publish-audit-regressions.ts",
     "autonomy:discover": "tsx scripts/run-autonomous-discovery.ts",
     "autonomy:prepare-proposals": "tsx scripts/prepare-autonomous-proposals.ts",
     "autonomy:open-proposals": "tsx scripts/open-autonomous-proposals.ts",

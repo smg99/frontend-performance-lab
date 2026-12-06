@@ -1,0 +1,180 @@
+import { createHash } from 'node:crypto'
+import { z } from 'zod'
+import type { ReconciledAuditFinding } from '../shared/audit/regression'
+
+const findingSchema = z.strictObject({
+  key: z.string().min(1),
+  audit: z.string().min(1),
+  rule: z.string().min(1),
+  location: z.string().min(1),
+  detail: z.string().min(1),
+  owner: z.string().regex(/^@[A-Za-z0-9-]+$/),
+  status: z.enum(['open', 'recovered'])
+})
+
+const issueSchema = z.object({
+  number: z.number().int().positive(),
+  title: z.string(),
+  body: z.string(),
+  html_url: z.string().url(),
+  state: z.enum(['open', 'closed']),
+  assignees: z.array(z.object({ login: z.string() }))
+})
+
+const searchResultSchema = z.object({
+  total_count: z.number().int().nonnegative(),
+  items: z.array(issueSchema)
+})
+
+export type RegressionIssue = z.infer<typeof issueSchema>
+
+export interface AuditRegressionIssueClient {
+  request<T>(method: 'GET' | 'POST' | 'PATCH', endpoint: string, body?: unknown): Promise<T>
+}
+
+export interface SyncedRegressionIssue {
+  key: string
+  issueNumber: number
+  issueUrl: string
+  action: 'created' | 'updated' | 'reopened' | 'closed'
+}
+
+interface IssueOperation {
+  finding: ReconciledAuditFinding
+  existing: RegressionIssue | undefined
+  action: SyncedRegressionIssue['action'] | undefined
+}
+
+export async function syncAuditRegressionIssues(
+  untrustedFindings: unknown,
+  repository: string,
+  client: AuditRegressionIssueClient
+): Promise<SyncedRegressionIssue[]> {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))
+    throw new Error(`invalid repository name: ${repository}`)
+
+  const findings = z.array(findingSchema).parse(untrustedFindings)
+  const keys = new Set<string>()
+  for (const finding of findings) {
+    if (keys.has(finding.key)) throw new Error(`duplicate audit regression key: ${finding.key}`)
+    keys.add(finding.key)
+  }
+
+  const operations: IssueOperation[] = []
+  for (const finding of findings) {
+    const marker = markerFor(finding.key)
+    const query = encodeURIComponent(
+      `repo:${repository} is:issue in:body "fpl-audit-regression-id: ${marker}"`
+    )
+    const search = searchResultSchema.parse(
+      await client.request('GET', `search/issues?q=${query}&per_page=100`)
+    )
+    if (search.total_count > search.items.length)
+      throw new Error('GitHub issue search returned an incomplete result')
+    const matches = search.items.filter(issue => issue.body.includes(issueMarker(marker)))
+    if (matches.length > 1)
+      throw new Error(`multiple GitHub issues match audit regression key: ${finding.key}`)
+
+    const existing = matches[0]
+    let action: IssueOperation['action']
+    if (finding.status === 'open') {
+      if (!existing) action = 'created'
+      else if (existing.state === 'closed') action = 'reopened'
+      else if (needsUpdate(existing, finding)) action = 'updated'
+    } else if (existing?.state === 'open') {
+      action = 'closed'
+    }
+
+    operations.push({ finding, existing, action })
+  }
+
+  const results: SyncedRegressionIssue[] = []
+  for (const { finding, existing, action } of operations) {
+    if (!action) continue
+
+    const content = issueContent(finding)
+    let issue: RegressionIssue
+    if (action === 'created') {
+      issue = issueSchema.parse(
+        await client.request('POST', `repos/${repository}/issues`, {
+          title: content.title,
+          body: content.body,
+          assignees: [finding.owner.slice(1)]
+        })
+      )
+    } else {
+      if (!existing) throw new Error(`cannot ${action} missing audit regression issue`)
+      const state = action === 'closed' ? 'closed' : 'open'
+      issue = issueSchema.parse(
+        await client.request('PATCH', `repos/${repository}/issues/${existing.number}`, {
+          title: content.title,
+          body: content.body,
+          state,
+          assignees: [finding.owner.slice(1)]
+        })
+      )
+    }
+    results.push({
+      key: finding.key,
+      issueNumber: issue.number,
+      issueUrl: issue.html_url,
+      action
+    })
+  }
+
+  return results
+}
+
+function needsUpdate(issue: RegressionIssue, finding: ReconciledAuditFinding): boolean {
+  const content = issueContent(finding)
+  return (
+    issue.title !== content.title ||
+    issue.body !== content.body ||
+    !issue.assignees.some(assignee => assignee.login === finding.owner.slice(1))
+  )
+}
+
+function issueContent(finding: ReconciledAuditFinding): { title: string; body: string } {
+  const title = singleLine(
+    `FPL audit regression: ${finding.audit}/${finding.rule} (${finding.location})`
+  ).slice(0, 240)
+  const marker = issueMarker(markerFor(finding.key))
+  const body = [
+    marker,
+    '',
+    '## FPL audit regression',
+    '',
+    `- **Status:** ${finding.status}`,
+    `- **Owner:** ${escapeHtml(finding.owner)}`,
+    `- **Audit:** <code>${escapeHtml(finding.audit)}</code>`,
+    `- **Rule:** <code>${escapeHtml(finding.rule)}</code>`,
+    `- **Location:** <code>${escapeHtml(finding.location)}</code>`,
+    '',
+    '### Finding',
+    '',
+    `<blockquote>${escapeHtml(singleLine(finding.detail))}</blockquote>`,
+    ''
+  ].join('\n')
+  return { title, body }
+}
+
+function markerFor(key: string): string {
+  return createHash('sha256').update(key).digest('hex')
+}
+
+function issueMarker(marker: string): string {
+  return `<!-- fpl-audit-regression-id: ${marker} -->`
+}
+
+function singleLine(value: string): string {
+  return value
+    .replaceAll('\n', ' ')
+    .replaceAll('\r', ' ')
+    .replaceAll('\t', ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function escapeHtml(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
