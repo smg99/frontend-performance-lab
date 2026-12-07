@@ -406,6 +406,11 @@ Progress evidence (2026-12-06):
 - The focused issue-lifecycle suite passes: 1 file, 6 tests, covering creation, retry idempotency, recovery, recurrence, updates, duplicate identities and incomplete search results. The full suite passes: 45 files, 348 tests; typecheck, changed-file ESLint, Prettier and `git diff --check` pass.
 - The new workflow has not yet run on GitHub, so no live issue creation or closure is claimed. S4 remains incomplete pending real seeded-regression and recovery evidence.
 
+Progress evidence (2026-12-07):
+
+- Added an end-to-end regression lifecycle fixture that feeds representative build-budget and accessibility reports through finding collection, reconciliation and issue synchronization. It verifies an owned issue is created for a seeded failure, closed when the audit recovers, and reopened as the same issue if the failure returns.
+- The focused issue-lifecycle suite passes: 1 file, 7 tests. This uses an in-memory GitHub API client; no live workflow or GitHub issue was exercised, so S4 remains incomplete pending production integration evidence.
+
 Goal: let FPL continuously measure its own quality.
 
 Deliverables:

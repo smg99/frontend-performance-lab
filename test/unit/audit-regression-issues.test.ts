@@ -4,7 +4,11 @@ import {
   type AuditRegressionIssueClient,
   type RegressionIssue
 } from '../../autonomy/audit-regression-issues'
-import type { ReconciledAuditFinding } from '../../shared/audit/regression'
+import {
+  collectAuditFindings,
+  reconcileAuditFindings,
+  type ReconciledAuditFinding
+} from '../../shared/audit/regression'
 
 const finding: ReconciledAuditFinding = {
   key: 'build-budget:javascriptBytes:_nuxt',
@@ -63,6 +67,67 @@ class MemoryGitHubClient implements AuditRegressionIssueClient {
 }
 
 describe('audit regression issue synchronization', () => {
+  it('creates, recovers, and reopens one issue across reconciled audit reports', async () => {
+    const client = new MemoryGitHubClient()
+    const failingBuild = {
+      passed: false,
+      failures: [{ metric: 'javascriptBytes', actual: 3000000, limit: 2000000 }]
+    }
+    const healthyBuild = { passed: true, failures: [] }
+    const healthyAccessibility = { passed: true, violations: [] }
+    const seededReport = reconcileAuditFindings(
+      collectAuditFindings(failingBuild, healthyAccessibility),
+      null
+    )
+
+    expect(seededReport.summary).toEqual({ active: 1, recovered: 0, added: 1 })
+
+    const created = await syncAuditRegressionIssues(
+      seededReport.findings,
+      'smg99/frontend-performance-lab',
+      client
+    )
+    expect(created.map(result => result.action)).toEqual(['created'])
+    expect(client.issues).toHaveLength(1)
+    expect(client.issues[0]).toMatchObject({
+      assignees: [{ login: 'smg99' }],
+      state: 'open'
+    })
+
+    const recoveredReport = reconcileAuditFindings(
+      collectAuditFindings(healthyBuild, healthyAccessibility),
+      seededReport
+    )
+    expect(recoveredReport.summary).toEqual({ active: 0, recovered: 1, added: 0 })
+
+    const closed = await syncAuditRegressionIssues(
+      recoveredReport.findings,
+      'smg99/frontend-performance-lab',
+      client
+    )
+    expect(closed.map(result => result.action)).toEqual(['closed'])
+    expect(client.issues).toHaveLength(1)
+    expect(client.issues[0]).toMatchObject({
+      state: 'closed',
+      body: expect.stringContaining('**Status:** recovered')
+    })
+
+    const recurringReport = reconcileAuditFindings(
+      collectAuditFindings(failingBuild, healthyAccessibility),
+      recoveredReport
+    )
+    const reopened = await syncAuditRegressionIssues(
+      recurringReport.findings,
+      'smg99/frontend-performance-lab',
+      client
+    )
+
+    expect(reopened.map(result => result.action)).toEqual(['reopened'])
+    expect(reopened[0].issueNumber).toBe(created[0].issueNumber)
+    expect(client.issues).toHaveLength(1)
+    expect(client.issues[0].state).toBe('open')
+  })
+
   it('creates an owned issue for a seeded regression and closes it after recovery', async () => {
     const client = new MemoryGitHubClient()
 
