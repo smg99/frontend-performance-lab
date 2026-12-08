@@ -411,6 +411,11 @@ Progress evidence (2026-12-07):
 - Added an end-to-end regression lifecycle fixture that feeds representative build-budget and accessibility reports through finding collection, reconciliation and issue synchronization. It verifies an owned issue is created for a seeded failure, closed when the audit recovers, and reopened as the same issue if the failure returns.
 - The focused issue-lifecycle suite passes: 1 file, 7 tests. This uses an in-memory GitHub API client; no live workflow or GitHub issue was exercised, so S4 remains incomplete pending production integration evidence.
 
+Progress evidence (2026-12-08):
+
+- Regression issue bodies now link to the exact source commit recorded in the audit report, making the commit that produced each finding directly inspectable. The report commit is validated before GitHub requests; older reports without commit metadata remain supported.
+- The focused issue-lifecycle suite passes: 1 file, 8 tests. Typecheck, changed-file ESLint, Prettier and `git diff --check` pass. No live GitHub workflow was exercised; S4 remains incomplete pending production integration evidence.
+
 Goal: let FPL continuously measure its own quality.
 
 Deliverables:

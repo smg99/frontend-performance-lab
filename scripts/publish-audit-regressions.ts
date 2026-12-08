@@ -37,7 +37,19 @@ try {
   if (!report || typeof report !== 'object' || !('findings' in report))
     throw new Error('audit regression report must contain findings')
 
-  const results = await syncAuditRegressionIssues(report.findings, repository, client)
+  let commit: string | null | undefined
+  if ('environment' in report) {
+    const environment = report.environment
+    if (!environment || typeof environment !== 'object' || Array.isArray(environment))
+      throw new Error('audit regression report environment must be an object')
+    if ('commit' in environment) {
+      if (environment.commit !== null && typeof environment.commit !== 'string')
+        throw new Error('audit regression report commit must be a string or null')
+      commit = environment.commit
+    }
+  }
+
+  const results = await syncAuditRegressionIssues(report.findings, repository, client, { commit })
   const counts = results.reduce<Record<string, number>>((summary, result) => {
     summary[result.action] = (summary[result.action] ?? 0) + 1
     return summary

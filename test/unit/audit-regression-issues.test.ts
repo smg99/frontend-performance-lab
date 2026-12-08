@@ -130,11 +130,13 @@ describe('audit regression issue synchronization', () => {
 
   it('creates an owned issue for a seeded regression and closes it after recovery', async () => {
     const client = new MemoryGitHubClient()
+    const commit = 'a'.repeat(40)
 
     const created = await syncAuditRegressionIssues(
       [finding],
       'smg99/frontend-performance-lab',
-      client
+      client,
+      { commit }
     )
 
     expect(created).toEqual([
@@ -151,6 +153,9 @@ describe('audit regression issue synchronization', () => {
       assignees: [{ login: 'smg99' }],
       state: 'open'
     })
+    expect(client.issues[0].body).toContain(
+      `**Source commit:** <a href="https://github.com/smg99/frontend-performance-lab/commit/${commit}"><code>${commit}</code></a>`
+    )
 
     const recovered = await syncAuditRegressionIssues(
       [{ ...finding, status: 'recovered' }],
@@ -207,17 +212,24 @@ describe('audit regression issue synchronization', () => {
 
   it('updates the existing issue when an open finding changes', async () => {
     const client = new MemoryGitHubClient()
-    await syncAuditRegressionIssues([finding], 'smg99/frontend-performance-lab', client)
+    const firstCommit = 'a'.repeat(40)
+    const latestCommit = 'b'.repeat(40)
+    await syncAuditRegressionIssues([finding], 'smg99/frontend-performance-lab', client, {
+      commit: firstCommit
+    })
 
     const updated = await syncAuditRegressionIssues(
       [{ ...finding, detail: 'The bundle is now 3500000 bytes.' }],
       'smg99/frontend-performance-lab',
-      client
+      client,
+      { commit: latestCommit }
     )
 
     expect(updated[0]).toMatchObject({ issueNumber: 1, action: 'updated' })
     expect(client.issues).toHaveLength(1)
     expect(client.issues[0].body).toContain('The bundle is now 3500000 bytes.')
+    expect(client.issues[0].body).not.toContain(firstCommit)
+    expect(client.issues[0].body).toContain(latestCommit)
   })
 
   it('fails closed when multiple issues carry the same regression identity', async () => {
@@ -244,6 +256,18 @@ describe('audit regression issue synchronization', () => {
     await expect(
       syncAuditRegressionIssues([finding], 'smg99/frontend-performance-lab', client)
     ).rejects.toThrow('GitHub issue search returned an incomplete result')
+
+    expect(client.issues).toHaveLength(0)
+  })
+
+  it('rejects malformed source commits before searching or publishing', async () => {
+    const client = new MemoryGitHubClient()
+
+    await expect(
+      syncAuditRegressionIssues([finding], 'smg99/frontend-performance-lab', client, {
+        commit: 'not-a-commit'
+      })
+    ).rejects.toThrow('invalid audit report commit')
 
     expect(client.issues).toHaveLength(0)
   })

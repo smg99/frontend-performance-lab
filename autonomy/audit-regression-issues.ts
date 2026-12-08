@@ -39,6 +39,10 @@ export interface SyncedRegressionIssue {
   action: 'created' | 'updated' | 'reopened' | 'closed'
 }
 
+export interface AuditRegressionIssueContext {
+  commit?: string | null
+}
+
 interface IssueOperation {
   finding: ReconciledAuditFinding
   existing: RegressionIssue | undefined
@@ -48,10 +52,13 @@ interface IssueOperation {
 export async function syncAuditRegressionIssues(
   untrustedFindings: unknown,
   repository: string,
-  client: AuditRegressionIssueClient
+  client: AuditRegressionIssueClient,
+  context: AuditRegressionIssueContext = {}
 ): Promise<SyncedRegressionIssue[]> {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))
     throw new Error(`invalid repository name: ${repository}`)
+  if (context.commit != null && !/^[a-f\d]{40}$/i.test(context.commit))
+    throw new Error('invalid audit report commit')
 
   const findings = z.array(findingSchema).parse(untrustedFindings)
   const keys = new Set<string>()
@@ -80,7 +87,7 @@ export async function syncAuditRegressionIssues(
     if (finding.status === 'open') {
       if (!existing) action = 'created'
       else if (existing.state === 'closed') action = 'reopened'
-      else if (needsUpdate(existing, finding)) action = 'updated'
+      else if (needsUpdate(existing, finding, repository, context.commit)) action = 'updated'
     } else if (existing?.state === 'open') {
       action = 'closed'
     }
@@ -92,7 +99,7 @@ export async function syncAuditRegressionIssues(
   for (const { finding, existing, action } of operations) {
     if (!action) continue
 
-    const content = issueContent(finding)
+    const content = issueContent(finding, repository, context.commit)
     let issue: RegressionIssue
     if (action === 'created') {
       issue = issueSchema.parse(
@@ -125,8 +132,13 @@ export async function syncAuditRegressionIssues(
   return results
 }
 
-function needsUpdate(issue: RegressionIssue, finding: ReconciledAuditFinding): boolean {
-  const content = issueContent(finding)
+function needsUpdate(
+  issue: RegressionIssue,
+  finding: ReconciledAuditFinding,
+  repository: string,
+  commit: string | null | undefined
+): boolean {
+  const content = issueContent(finding, repository, commit)
   return (
     issue.title !== content.title ||
     issue.body !== content.body ||
@@ -134,7 +146,11 @@ function needsUpdate(issue: RegressionIssue, finding: ReconciledAuditFinding): b
   )
 }
 
-function issueContent(finding: ReconciledAuditFinding): { title: string; body: string } {
+function issueContent(
+  finding: ReconciledAuditFinding,
+  repository: string,
+  commit: string | null | undefined
+): { title: string; body: string } {
   const title = singleLine(
     `FPL audit regression: ${finding.audit}/${finding.rule} (${finding.location})`
   ).slice(0, 240)
@@ -149,6 +165,11 @@ function issueContent(finding: ReconciledAuditFinding): { title: string; body: s
     `- **Audit:** <code>${escapeHtml(finding.audit)}</code>`,
     `- **Rule:** <code>${escapeHtml(finding.rule)}</code>`,
     `- **Location:** <code>${escapeHtml(finding.location)}</code>`,
+    ...(commit
+      ? [
+          `- **Source commit:** <a href="https://github.com/${repository}/commit/${commit}"><code>${commit}</code></a>`
+        ]
+      : []),
     '',
     '### Finding',
     '',
