@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 export type AuditFindingStatus = 'open' | 'recovered'
 
 export interface AuditFinding {
@@ -26,22 +28,68 @@ export interface AuditRegressionReport {
   }
 }
 
-interface BuildReport {
-  passed: boolean
-  failures?: Array<{ metric: string; actual: number; limit: number }>
-}
+const buildReportSchema = z
+  .object({
+    passed: z.boolean(),
+    failures: z.array(
+      z.object({
+        metric: z.enum([
+          'javascriptBytes',
+          'javascriptGzipBytes',
+          'stylesheetBytes',
+          'stylesheetGzipBytes'
+        ]),
+        actual: z.number().finite().nonnegative(),
+        limit: z.number().finite().nonnegative()
+      })
+    )
+  })
+  .refine(report => report.passed === (report.failures.length === 0), {
+    message: 'build audit pass state must match its failures'
+  })
 
-interface AccessibilityReport {
-  passed: boolean
-  violations?: Array<{ path: string; rule: string; detail: string }>
+const accessibilityReportSchema = z
+  .object({
+    passed: z.boolean(),
+    violations: z.array(
+      z.object({
+        path: z.string().min(1),
+        rule: z.enum([
+          'html-has-lang',
+          'document-title',
+          'landmark-main',
+          'page-has-heading-one',
+          'image-alt',
+          'link-name',
+          'button-name',
+          'duplicate-id'
+        ]),
+        detail: z.string().min(1)
+      })
+    )
+  })
+  .refine(report => report.passed === (report.violations.length === 0), {
+    message: 'accessibility audit pass state must match its violations'
+  })
+
+export function assertCompleteAuditSources(
+  buildReportPath: string | undefined,
+  accessibilityReportPath: string | undefined
+): void {
+  if ((buildReportPath === undefined) !== (accessibilityReportPath === undefined)) {
+    throw new Error('build and accessibility reports must be provided together')
+  }
 }
 
 export function collectAuditFindings(
-  buildReport: BuildReport | null,
-  accessibilityReport: AccessibilityReport | null
+  buildInput: unknown | null,
+  accessibilityInput: unknown | null
 ): AuditFinding[] {
   const owner = '@smg99'
   const findings: AuditFinding[] = []
+  const buildReport = buildInput === null ? null : buildReportSchema.parse(buildInput)
+  const accessibilityReport =
+    accessibilityInput === null ? null : accessibilityReportSchema.parse(accessibilityInput)
 
   for (const failure of buildReport?.failures ?? []) {
     const location = 'bundle'

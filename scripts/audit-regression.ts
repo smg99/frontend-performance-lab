@@ -1,5 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import {
+  assertCompleteAuditSources,
   collectAuditFindings,
   reconcileAuditFindings,
   type AuditFinding,
@@ -16,6 +17,15 @@ const buildReportPath = argument('--build-report')
 const accessibilityReportPath = argument('--accessibility-report')
 const previousPath = argument('--previous')
 const outputPath = argument('--out') ?? '.fpl/audit-regression-report.json'
+
+try {
+  assertCompleteAuditSources(buildReportPath, accessibilityReportPath)
+} catch (error) {
+  console.error(
+    `Audit regression failed: ${error instanceof Error ? error.message : String(error)}`
+  )
+  process.exit(1)
+}
 
 if (!currentPath && !buildReportPath && !accessibilityReportPath) {
   console.error(

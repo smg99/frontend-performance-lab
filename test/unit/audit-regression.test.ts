@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  assertCompleteAuditSources,
   collectAuditFindings,
   reconcileAuditFindings,
   type AuditFinding,
@@ -25,6 +26,17 @@ const accessibilityFinding: AuditFinding = {
 }
 
 describe('audit regression reconciliation', () => {
+  it('requires both audit reports when building a complete regression snapshot', () => {
+    expect(() => assertCompleteAuditSources('build.json', undefined)).toThrow(
+      'build and accessibility reports must be provided together'
+    )
+    expect(() => assertCompleteAuditSources(undefined, 'accessibility.json')).toThrow(
+      'build and accessibility reports must be provided together'
+    )
+    expect(() => assertCompleteAuditSources('build.json', 'accessibility.json')).not.toThrow()
+    expect(() => assertCompleteAuditSources(undefined, undefined)).not.toThrow()
+  })
+
   it('collects owned actionable findings from build and accessibility reports', () => {
     const findings = collectAuditFindings(
       {
@@ -61,6 +73,27 @@ describe('audit regression reconciliation', () => {
         owner: '@smg99'
       }
     ])
+  })
+
+  it('rejects an incomplete failed build report instead of treating it as recovered', () => {
+    expect(() => collectAuditFindings({ passed: false }, null)).toThrow()
+  })
+
+  it('rejects an incomplete failed accessibility report instead of treating it as recovered', () => {
+    expect(() => collectAuditFindings(null, { passed: false })).toThrow()
+  })
+
+  it('rejects a build report whose pass state disagrees with its failures', () => {
+    expect(() => collectAuditFindings({ passed: false, failures: [] }, null)).toThrow()
+  })
+
+  it('rejects an accessibility report whose pass state disagrees with its violations', () => {
+    expect(() =>
+      collectAuditFindings(null, {
+        passed: true,
+        violations: [{ path: '/broken', rule: 'document-title', detail: 'Missing title.' }]
+      })
+    ).toThrow()
   })
 
   it('deduplicates seeded findings and marks them open', () => {

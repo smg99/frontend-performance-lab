@@ -416,6 +416,12 @@ Progress evidence (2026-12-08):
 - Regression issue bodies now link to the exact source commit recorded in the audit report, making the commit that produced each finding directly inspectable. The report commit is validated before GitHub requests; older reports without commit metadata remain supported.
 - The focused issue-lifecycle suite passes: 1 file, 8 tests. Typecheck, changed-file ESLint, Prettier and `git diff --check` pass. No live GitHub workflow was exercised; S4 remains incomplete pending production integration evidence.
 
+Progress evidence (2026-12-09):
+
+- Regression snapshot generation now rejects a one-sided build/accessibility report pair and validates each supplied report's finding array and pass/fail consistency. Incomplete or contradictory reports fail before they can be reconciled into recovered findings and close owned issues.
+- The focused regression and issue-lifecycle suites pass: 2 files, 18 tests. The full suite passes: 45 files, 355 tests; typecheck, changed-file ESLint, Prettier and a direct CLI guard check pass.
+- No live GitHub workflow was exercised. S4 remains incomplete pending production integration evidence for seeded-regression creation and recovery.
+
 Goal: let FPL continuously measure its own quality.
 
 Deliverables:
