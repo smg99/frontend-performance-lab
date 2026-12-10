@@ -422,6 +422,12 @@ Progress evidence (2026-12-09):
 - The focused regression and issue-lifecycle suites pass: 2 files, 18 tests. The full suite passes: 45 files, 355 tests; typecheck, changed-file ESLint, Prettier and a direct CLI guard check pass.
 - No live GitHub workflow was exercised. S4 remains incomplete pending production integration evidence for seeded-regression creation and recovery.
 
+Progress evidence (2026-12-10):
+
+- Regression snapshot generation now validates current findings and restored history against their required fields and status values before reconciliation. Invalid history fails with its source path and cannot manufacture recovered findings; a missing prior snapshot remains supported for a first run.
+- The focused regression and issue-lifecycle suites pass: 2 files, 20 tests. Typecheck, changed-file ESLint, Prettier, `git diff --check`, and direct CLI checks for malformed and absent previous reports pass.
+- No live GitHub workflow was exercised. S4 remains incomplete pending production integration evidence for seeded-regression creation and recovery.
+
 Goal: let FPL continuously measure its own quality.
 
 Deliverables:

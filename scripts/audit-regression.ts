@@ -2,6 +2,8 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import {
   assertCompleteAuditSources,
   collectAuditFindings,
+  parseAuditFindings,
+  parseStoredAuditReport,
   reconcileAuditFindings,
   type AuditFinding,
   type StoredAuditReport
@@ -39,7 +41,14 @@ let previous: StoredAuditReport | null = null
 
 try {
   if (currentPath) {
-    current.push(...(JSON.parse(await readFile(currentPath, 'utf8')) as AuditFinding[]))
+    try {
+      current.push(...parseAuditFindings(JSON.parse(await readFile(currentPath, 'utf8'))))
+    } catch (error) {
+      throw new Error(
+        `invalid current audit findings in ${currentPath}: ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error }
+      )
+    }
   }
 
   let buildReport: Parameters<typeof collectAuditFindings>[0] = null
@@ -54,9 +63,16 @@ try {
 
   if (previousPath) {
     try {
-      previous = JSON.parse(await readFile(previousPath, 'utf8')) as StoredAuditReport
+      previous = parseStoredAuditReport(JSON.parse(await readFile(previousPath, 'utf8')))
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      const missingPreviousFile =
+        typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+      if (!missingPreviousFile) {
+        throw new Error(
+          `invalid previous audit report in ${previousPath}: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error }
+        )
+      }
     }
   }
 } catch (error) {

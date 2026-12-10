@@ -28,6 +28,31 @@ export interface AuditRegressionReport {
   }
 }
 
+const auditFindingSchema = z.object({
+  key: z.string().min(1),
+  audit: z.string().min(1),
+  rule: z.string().min(1),
+  location: z.string().min(1),
+  detail: z.string().min(1),
+  owner: z.string().regex(/^@[A-Za-z0-9-]+$/)
+})
+
+const reconciledAuditFindingSchema = auditFindingSchema.extend({
+  status: z.enum(['open', 'recovered'])
+})
+
+const storedAuditReportSchema = z.object({
+  findings: z.array(reconciledAuditFindingSchema)
+})
+
+export function parseAuditFindings(input: unknown): AuditFinding[] {
+  return z.array(auditFindingSchema).parse(input)
+}
+
+export function parseStoredAuditReport(input: unknown): StoredAuditReport {
+  return storedAuditReportSchema.parse(input)
+}
+
 const buildReportSchema = z
   .object({
     passed: z.boolean(),

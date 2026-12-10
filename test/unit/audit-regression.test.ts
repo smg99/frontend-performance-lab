@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   assertCompleteAuditSources,
   collectAuditFindings,
+  parseAuditFindings,
+  parseStoredAuditReport,
   reconcileAuditFindings,
   type AuditFinding,
   type StoredAuditReport
@@ -26,6 +28,25 @@ const accessibilityFinding: AuditFinding = {
 }
 
 describe('audit regression reconciliation', () => {
+  it('validates current findings before reconciliation', () => {
+    expect(parseAuditFindings([buildFinding])).toEqual([buildFinding])
+    expect(() => parseAuditFindings([{ ...buildFinding, owner: '' }])).toThrow()
+    expect(() => parseAuditFindings({ findings: [buildFinding] })).toThrow()
+  })
+
+  it('validates restored findings and status before reconciliation', () => {
+    const previous: StoredAuditReport = {
+      findings: [{ ...buildFinding, status: 'open' }]
+    }
+
+    expect(parseStoredAuditReport(previous)).toEqual(previous)
+    expect(() =>
+      parseStoredAuditReport({ findings: [{ ...buildFinding, status: 'unknown' }] })
+    ).toThrow()
+    expect(() => parseStoredAuditReport({ findings: [{ key: buildFinding.key }] })).toThrow()
+    expect(() => parseStoredAuditReport({ findings: {} })).toThrow()
+  })
+
   it('requires both audit reports when building a complete regression snapshot', () => {
     expect(() => assertCompleteAuditSources('build.json', undefined)).toThrow(
       'build and accessibility reports must be provided together'
