@@ -23,9 +23,11 @@ const finding: ReconciledAuditFinding = {
 class MemoryGitHubClient implements AuditRegressionIssueClient {
   issues: RegressionIssue[] = []
   searchTotalCount: number | undefined
+  requests = 0
   private nextNumber = 1
 
   async request<T>(method: 'GET' | 'POST' | 'PATCH', endpoint: string, body?: unknown): Promise<T> {
+    this.requests += 1
     if (method === 'GET') {
       const query = new URLSearchParams(endpoint.split('?')[1])
       const searchTerm = query.get('q')?.split(' in:body "')[1]?.replace(/"$/, '')
@@ -269,6 +271,21 @@ describe('audit regression issue synchronization', () => {
       })
     ).rejects.toThrow('invalid audit report commit')
 
+    expect(client.issues).toHaveLength(0)
+  })
+
+  it('rejects inconsistent finding identities before searching or publishing', async () => {
+    const client = new MemoryGitHubClient()
+
+    await expect(
+      syncAuditRegressionIssues(
+        [{ ...finding, key: 'build-budget:stylesheetBytes:bundle' }],
+        'smg99/frontend-performance-lab',
+        client
+      )
+    ).rejects.toThrow('audit finding key must match audit, rule, and location')
+
+    expect(client.requests).toBe(0)
     expect(client.issues).toHaveLength(0)
   })
 })

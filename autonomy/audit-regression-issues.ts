@@ -1,16 +1,20 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import type { ReconciledAuditFinding } from '../shared/audit/regression'
+import { auditFindingKey, type ReconciledAuditFinding } from '../shared/audit/regression'
 
-const findingSchema = z.strictObject({
-  key: z.string().min(1),
-  audit: z.string().min(1),
-  rule: z.string().min(1),
-  location: z.string().min(1),
-  detail: z.string().min(1),
-  owner: z.string().regex(/^@[A-Za-z0-9-]+$/),
-  status: z.enum(['open', 'recovered'])
-})
+const findingSchema = z
+  .strictObject({
+    key: z.string().min(1),
+    audit: z.string().min(1),
+    rule: z.string().min(1),
+    location: z.string().min(1),
+    detail: z.string().min(1),
+    owner: z.string().regex(/^@[A-Za-z0-9-]+$/),
+    status: z.enum(['open', 'recovered'])
+  })
+  .refine(finding => finding.key === auditFindingKey(finding), {
+    message: 'audit finding key must match audit, rule, and location'
+  })
 
 const issueSchema = z.object({
   number: z.number().int().positive(),

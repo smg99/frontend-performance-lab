@@ -428,6 +428,12 @@ Progress evidence (2026-12-10):
 - The focused regression and issue-lifecycle suites pass: 2 files, 20 tests. Typecheck, changed-file ESLint, Prettier, `git diff --check`, and direct CLI checks for malformed and absent previous reports pass.
 - No live GitHub workflow was exercised. S4 remains incomplete pending production integration evidence for seeded-regression creation and recovery.
 
+Progress evidence (2026-12-11):
+
+- Regression finding keys are now derived consistently and validated at snapshot parsing, history restoration and GitHub issue synchronization. Invalid identities cannot create issue markers or manufacture recoveries, and the publisher test confirms no GitHub API calls are made for invalid input.
+- The focused regression and issue-lifecycle suites pass: 2 files, 21 tests. Typecheck, changed-file ESLint, Prettier and `git diff --check` pass.
+- No live GitHub workflow was exercised. S4 remains incomplete pending production integration evidence for seeded-regression creation and recovery.
+
 Goal: let FPL continuously measure its own quality.
 
 Deliverables:

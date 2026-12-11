@@ -31,6 +31,9 @@ describe('audit regression reconciliation', () => {
   it('validates current findings before reconciliation', () => {
     expect(parseAuditFindings([buildFinding])).toEqual([buildFinding])
     expect(() => parseAuditFindings([{ ...buildFinding, owner: '' }])).toThrow()
+    expect(() =>
+      parseAuditFindings([{ ...buildFinding, key: 'build-budget:stylesheetBytes:bundle' }])
+    ).toThrow()
     expect(() => parseAuditFindings({ findings: [buildFinding] })).toThrow()
   })
 
@@ -42,6 +45,11 @@ describe('audit regression reconciliation', () => {
     expect(parseStoredAuditReport(previous)).toEqual(previous)
     expect(() =>
       parseStoredAuditReport({ findings: [{ ...buildFinding, status: 'unknown' }] })
+    ).toThrow()
+    expect(() =>
+      parseStoredAuditReport({
+        findings: [{ ...buildFinding, key: 'build-budget:stylesheetBytes:bundle', status: 'open' }]
+      })
     ).toThrow()
     expect(() => parseStoredAuditReport({ findings: [{ key: buildFinding.key }] })).toThrow()
     expect(() => parseStoredAuditReport({ findings: {} })).toThrow()

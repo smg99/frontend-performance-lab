@@ -11,6 +11,12 @@ export interface AuditFinding {
   owner: string
 }
 
+export function auditFindingKey(
+  finding: Pick<AuditFinding, 'audit' | 'rule' | 'location'>
+): string {
+  return `${finding.audit}:${finding.rule}:${finding.location}`
+}
+
 export interface ReconciledAuditFinding extends AuditFinding {
   status: AuditFindingStatus
 }
@@ -28,14 +34,18 @@ export interface AuditRegressionReport {
   }
 }
 
-const auditFindingSchema = z.object({
-  key: z.string().min(1),
-  audit: z.string().min(1),
-  rule: z.string().min(1),
-  location: z.string().min(1),
-  detail: z.string().min(1),
-  owner: z.string().regex(/^@[A-Za-z0-9-]+$/)
-})
+const auditFindingSchema = z
+  .object({
+    key: z.string().min(1),
+    audit: z.string().min(1),
+    rule: z.string().min(1),
+    location: z.string().min(1),
+    detail: z.string().min(1),
+    owner: z.string().regex(/^@[A-Za-z0-9-]+$/)
+  })
+  .refine(finding => finding.key === auditFindingKey(finding), {
+    message: 'audit finding key must match audit, rule, and location'
+  })
 
 const reconciledAuditFindingSchema = auditFindingSchema.extend({
   status: z.enum(['open', 'recovered'])
@@ -118,7 +128,11 @@ export function collectAuditFindings(
 
   for (const failure of buildReport?.failures ?? []) {
     const location = 'bundle'
-    const key = `build-budget:${failure.metric}:${location}`
+    const key = auditFindingKey({
+      audit: 'build-budget',
+      rule: failure.metric,
+      location
+    })
     findings.push({
       key,
       audit: 'build-budget',
@@ -130,7 +144,11 @@ export function collectAuditFindings(
   }
 
   for (const violation of accessibilityReport?.violations ?? []) {
-    const key = `accessibility:${violation.rule}:${violation.path}`
+    const key = auditFindingKey({
+      audit: 'accessibility',
+      rule: violation.rule,
+      location: violation.path
+    })
     findings.push({
       key,
       audit: 'accessibility',
