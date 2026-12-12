@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import {
+  assertAuditReportCommit,
   syncAuditRegressionIssues,
   type AuditRegressionIssueClient
 } from '../autonomy/audit-regression-issues'
@@ -11,9 +12,14 @@ function argument(name: string): string | undefined {
 }
 
 const reportPath = argument('--report') ?? '.fpl/audit-regression-report.json'
+const expectedCommit = argument('--expected-commit')
 const repository = process.env.GITHUB_REPOSITORY
 if (!repository) {
   console.error('Audit regression issue sync failed: GITHUB_REPOSITORY is required.')
+  process.exit(1)
+}
+if (!expectedCommit) {
+  console.error('Audit regression issue sync failed: --expected-commit <sha> is required.')
   process.exit(1)
 }
 
@@ -36,20 +42,10 @@ try {
   const report: unknown = JSON.parse(await readFile(reportPath, 'utf8'))
   if (!report || typeof report !== 'object' || !('findings' in report))
     throw new Error('audit regression report must contain findings')
-
-  let commit: string | null | undefined
-  if ('environment' in report) {
-    const environment = report.environment
-    if (!environment || typeof environment !== 'object' || Array.isArray(environment))
-      throw new Error('audit regression report environment must be an object')
-    if ('commit' in environment) {
-      if (environment.commit !== null && typeof environment.commit !== 'string')
-        throw new Error('audit regression report commit must be a string or null')
-      commit = environment.commit
-    }
-  }
-
-  const results = await syncAuditRegressionIssues(report.findings, repository, client, { commit })
+  assertAuditReportCommit(report, expectedCommit)
+  const results = await syncAuditRegressionIssues(report.findings, repository, client, {
+    commit: expectedCommit
+  })
   const counts = results.reduce<Record<string, number>>((summary, result) => {
     summary[result.action] = (summary[result.action] ?? 0) + 1
     return summary

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  assertAuditReportCommit,
   syncAuditRegressionIssues,
   type AuditRegressionIssueClient,
   type RegressionIssue
@@ -69,6 +70,26 @@ class MemoryGitHubClient implements AuditRegressionIssueClient {
 }
 
 describe('audit regression issue synchronization', () => {
+  it('requires the regression report commit to match the triggering CI run', () => {
+    const commit = 'a'.repeat(40)
+
+    expect(() =>
+      assertAuditReportCommit({ environment: { commit, node: 'v22.0.0' }, findings: [] }, commit)
+    ).not.toThrow()
+    expect(() =>
+      assertAuditReportCommit({ environment: { commit: 'b'.repeat(40) } }, commit)
+    ).toThrow('does not match triggering CI commit')
+    expect(() => assertAuditReportCommit({ findings: [] }, commit)).toThrow(
+      'must contain a valid environment.commit'
+    )
+    expect(() => assertAuditReportCommit({ environment: { commit: null } }, commit)).toThrow(
+      'must contain a valid environment.commit'
+    )
+    expect(() => assertAuditReportCommit({ environment: { commit } }, 'not-a-commit')).toThrow(
+      'invalid expected audit report commit'
+    )
+  })
+
   it('creates, recovers, and reopens one issue across reconciled audit reports', async () => {
     const client = new MemoryGitHubClient()
     const failingBuild = {

@@ -434,6 +434,11 @@ Progress evidence (2026-12-11):
 - The focused regression and issue-lifecycle suites pass: 2 files, 21 tests. Typecheck, changed-file ESLint, Prettier and `git diff --check` pass.
 - No live GitHub workflow was exercised. S4 remains incomplete pending production integration evidence for seeded-regression creation and recovery.
 
+Progress evidence (2026-12-12):
+
+- The issue-sync workflow now passes the completed CI run's head SHA to its publisher. Before any GitHub API request, the publisher requires the report's valid `environment.commit` to match that exact SHA, preventing a missing or misattributed report from creating, updating or closing issues.
+- The focused regression and issue-lifecycle suites pass: 2 files, 22 tests; typecheck, changed-file ESLint, Prettier and `git diff --check` pass. No live GitHub workflow was exercised, so S4 remains incomplete pending production evidence for seeded-regression creation and recovery.
+
 Goal: let FPL continuously measure its own quality.
 
 Deliverables:

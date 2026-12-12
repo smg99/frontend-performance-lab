@@ -30,6 +30,17 @@ const searchResultSchema = z.object({
   items: z.array(issueSchema)
 })
 
+const commitSchema = z.string().regex(/^[a-f\d]{40}$/i)
+const reportCommitSchema = z
+  .object({
+    environment: z
+      .object({
+        commit: commitSchema
+      })
+      .passthrough()
+  })
+  .passthrough()
+
 export type RegressionIssue = z.infer<typeof issueSchema>
 
 export interface AuditRegressionIssueClient {
@@ -45,6 +56,17 @@ export interface SyncedRegressionIssue {
 
 export interface AuditRegressionIssueContext {
   commit?: string | null
+}
+
+export function assertAuditReportCommit(report: unknown, expectedCommit: string): void {
+  if (!commitSchema.safeParse(expectedCommit).success)
+    throw new Error('invalid expected audit report commit')
+
+  const parsedReport = reportCommitSchema.safeParse(report)
+  if (!parsedReport.success)
+    throw new Error('audit regression report must contain a valid environment.commit')
+  if (parsedReport.data.environment.commit.toLowerCase() !== expectedCommit.toLowerCase())
+    throw new Error('audit regression report commit does not match triggering CI commit')
 }
 
 interface IssueOperation {

@@ -49,4 +49,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: npm run audit:regression:issues -- --report .fpl/regression/audit-regression-report.json
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: npm run audit:regression:issues -- --report .fpl/regression/audit-regression-report.json --expected-commit "$HEAD_SHA"
